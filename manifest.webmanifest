@@ -1,0 +1,33 @@
+{
+  "name": "دليل نيرمين للرعاية في القاهرة والجيزة",
+  "short_name": "دليل نيرمين",
+  "description": "دليل أماكن حضانات وعناية مركزة وأطفال وقلب في القاهرة والجيزة، بمصدر وحالة تأكيد لكل مكان.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b141c",
+  "theme_color": "#0b141c",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
