@@ -1,4 +1,4 @@
-const CACHE = 'nermeen-v2';
+const CACHE = 'nermeen-v3';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -14,11 +14,20 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put('./index.html', copy)).catch(() => {});
-      return res;
-    }).catch(() => caches.match('./index.html')));
+    e.respondWith((async () => {
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 3000);
+        const res = await fetch(e.request, { signal: ctrl.signal });
+        clearTimeout(t);
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put('./index.html', copy)).catch(() => {});
+        return res;
+      } catch (err) {
+        const hit = await caches.match('./index.html');
+        return hit || fetch(e.request);
+      }
+    })());
     return;
   }
   e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
