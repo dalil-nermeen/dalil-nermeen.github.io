@@ -1,4 +1,4 @@
-const CACHE = 'nermeen-v3';
+const CACHE = 'nermeen-1c799771c5';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

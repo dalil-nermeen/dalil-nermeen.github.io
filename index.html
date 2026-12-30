@@ -467,13 +467,15 @@ html[data-theme="light"] .sugcnt{background:rgba(15,31,41,.05)}
 .closedbar svg{width:16px;height:16px;flex:0 0 16px;color:var(--danger);margin-top:1px}
 
 /* ---------- أشكال الفلاتر (رندر للمقارنة) ---------- */
-.fbar{display:flex;align-items:center;gap:8px;margin:12px 0 0;overflow:hidden}
+.fbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 0}
 .fopen{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border-radius:14px;border:1px solid var(--hairline);background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .fopen svg{width:17px;height:17px;color:var(--accent)}
 .fopen em[hidden]{display:none}
 .fopen em{font-style:normal;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--accent);color:#04241b;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
 html[data-theme="light"] .fopen em{color:#fff}
-.factive{display:flex;gap:8px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(to left,#000 0,#000 86%,transparent 100%);mask-image:linear-gradient(to left,#000 0,#000 86%,transparent 100%)}
+.fcount{flex:1 1 auto;min-width:0;margin-inline-start:auto;text-align:end;font-size:12.5px;color:var(--ink2);line-height:18px}
+.factive[hidden]{display:none}
+.factive{display:flex;gap:8px;flex:1 0 100%;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(to left,#000 0,#000 86%,transparent 100%);mask-image:linear-gradient(to left,#000 0,#000 86%,transparent 100%)}
 .factive::-webkit-scrollbar{display:none}
 .fchip{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border-radius:14px;border:1px solid var(--accent-line);background:var(--accent-soft);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .fchip span{font-size:15px;color:var(--ink2)}
@@ -495,6 +497,9 @@ html[data-theme="light"] .fdone{color:#fff}
 #filters.compact button.chip[data-on="true"]::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--accent);flex:0 0 auto}
 html[data-theme="light"] #filters.compact button.chip[data-on="true"]{background:linear-gradient(135deg,rgba(15,156,119,.20),rgba(15,156,119,.06))}
 .fbadge{font-size:12px;color:var(--ink2);font-weight:700}
+
+html[data-fmode="A"] .countrow{display:none}
+html[data-fmode="A"] .fbar{margin:10px 0 2px}
 </style>
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -1579,7 +1584,7 @@ const AV_REFUSED_DEFAULT='مقدرناش نسجل البلاغ، جرّب تان
    النجاح 204 من غير جسم، فمفيش قراءة ولا .select().
    أي رفض (429 / PT429) معناه بلاش محاولة تانية في الصفحة دي، ومفيش أي حاجة
    بتوصل للمستخدم. ومهما حصل الدالة دي مش بترمي. */
-const BUILD_VERSION='nermeen-v3';
+const BUILD_VERSION='nermeen-1c799771c5';
 let errStopped=false;
 function sendErr(kind,err){
   if(errStopped||!AVAIL_URL||!AVAIL_KEY)return;
@@ -1976,7 +1981,7 @@ function syncToggles(){
 }
 
 /* ---------- أشكال الفلاتر (رندر للمقارنة) ---------- */
-const F_MODE=(()=>{try{const v=new URLSearchParams(location.search).get('f');return v==='A'?'A':'B';}catch(e){return 'B';}})();
+const F_MODE=(()=>{try{const v=new URLSearchParams(location.search).get('f');return v==='B'?'B':'A';}catch(e){return 'A';}})();
 function activeFilters(){
   const out=[];
   if(state.service!==ALL) out.push({key:'service',label:(SVC[state.service]||{}).label||state.service});
@@ -2003,6 +2008,7 @@ function syncFilterBar(){
     fBarNum.textContent=act.length?arNum(act.length):'';
     fBarNum.hidden=!act.length;
     fBarClear.hidden=!act.length;
+    if(fBarChips)fBarChips.hidden=!act.length;
     fBarChips.innerHTML=act.map(a=>'<button type="button" class="fchip" data-drop="'+a.key+'">'+esc(a.label)+'<span aria-hidden="true">×</span></button>').join('');
   }
   if(F_MODE==='B'&&fBadge){
@@ -2020,6 +2026,7 @@ function syncFilterBar(){
     });
   }
 }
+document.documentElement.setAttribute('data-fmode',F_MODE);
 if(F_MODE==='A'){
   const bar=document.createElement('div');bar.className='fbar';
   bar.innerHTML='<button type="button" class="fopen" id="fopen">'+ic('filter')+'الفلاتر<em id="fnum" hidden></em></button>'+
@@ -2034,6 +2041,8 @@ if(F_MODE==='A'){
   document.body.appendChild(sw);
   sw.querySelector('.fhost').appendChild(filters);
   fBarNum=bar.querySelector('#fnum');fBarChips=bar.querySelector('#factive');fBarClear=bar.querySelector('#fclear');
+  const cntEl=document.getElementById('count');
+  if(cntEl){cntEl.classList.add('fcount');bar.insertBefore(cntEl,fBarChips);}
   const openF=()=>{sw.classList.add('is-open');sw.setAttribute('aria-hidden','false');document.body.classList.add('sheet-on');};
   const closeF=()=>{sw.classList.remove('is-open');sw.setAttribute('aria-hidden','true');document.body.classList.remove('sheet-on');};
   bar.querySelector('#fopen').onclick=openF;
