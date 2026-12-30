@@ -90,7 +90,11 @@ h2{font-size:15.5px;margin:26px 0 10px;font-weight:700;letter-spacing:-0.01em}
 .group>span svg{width:14px;height:14px}
 .strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
 .strip::-webkit-scrollbar{display:none}
-button.chip{flex:0 0 auto;min-height:36px;padding:0 13px;border-radius:var(--r-chip);border:1px solid var(--hairline);background:transparent;color:var(--ink2);font:inherit;font-size:13px;line-height:1;white-space:nowrap;cursor:pointer}
+button.chip{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 13px;border-radius:var(--r-chip);border:1px solid var(--hairline);background:transparent;color:var(--ink2);font:inherit;font-size:13px;line-height:1;white-space:nowrap;cursor:pointer}
+.chip .cn{font-size:11.5px;font-weight:400;color:var(--ink2);opacity:.85}
+.chip[aria-pressed=true] .cn{color:var(--ink2);opacity:1}
+.chip[data-zero="true"]{border-style:dashed;opacity:.8}
+.chip[data-zero="true"] .cn{color:#e2907f}
 button.chip[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--ink);font-weight:700}
 
 /* governorate switch */
@@ -500,6 +504,9 @@ html[data-theme="light"] #filters.compact button.chip[data-on="true"]{background
 
 html[data-fmode="A"] .countrow{display:none}
 html[data-fmode="A"] .fbar{margin:10px 0 2px}
+
+.svcnote{margin:10px 0 2px;font-size:12px;line-height:18px;color:var(--ink2)}
+.lstrip{margin:10px 0 2px}
 </style>
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -1047,14 +1054,14 @@ function factChips(p){
 }
 
 /* ---------- filtering ---------- */
-function matches(p){
-  const q=norm(toLatinDigits(state.q.trim()));
-  if(p.gov!==state.gov)return false;
-  if(state.service!==ALL&&!p.serviceCodes.includes(state.service))return false;
-  if(state.type!==ALL&&p.typeGroup!==state.type)return false;
-  if(state.district!==ALL&&p.district!==state.district)return false;
-  if(state.onlyRef&&!factFlag(p.referrals))return false;
-  if(state.only24&&!factFlag(p.hours24))return false;
+function matchWith(p,st){
+  const q=norm(toLatinDigits(String(st.q||'').trim()));
+  if(p.gov!==st.gov)return false;
+  if(st.service!==ALL&&!p.serviceCodes.includes(st.service))return false;
+  if(st.type!==ALL&&p.typeGroup!==st.type)return false;
+  if(st.district!==ALL&&p.district!==st.district&&areaLabel(p)!==st.district)return false;
+  if(st.onlyRef&&!factFlag(p.referrals))return false;
+  if(st.only24&&!factFlag(p.hours24))return false;
   if(q){
     const s=SEARCH.get(p.name);
     if(!s)return false;
@@ -1067,6 +1074,7 @@ function matches(p){
   }
   return true;
 }
+function matches(p){return matchWith(p,state);}
 
 /* ---------- places screen ---------- */
 const SECTION_PREVIEW=5;
@@ -1109,17 +1117,27 @@ function renderSections(){
     html+='</button>';
     if(open){
       const list=(auto&&items.length>SECTION_PREVIEW)?items.slice(0,SECTION_PREVIEW):items;
-      html+='<div class="secbody">'+list.map(cardHTML).join('')+'</div>';
+      const anyUn=list.some(p=>(p.services||[]).some(x=>!x.verified));
+      html+='<div class="secbody">'+(anyUn?'<p class="svcnote">؟ معناها إن المكان بيقول إن عنده الخدمة، بس لسه محتاجين نأكدها.</p>':'')+list.map(cardHTML).join('')+'</div>';
       if(auto&&items.length>SECTION_PREVIEW){
         html+='<button class="morecards" type="button" data-more="'+key+'">شوف الـ'+arNum(items.length)+' كلهم'+ic('chevron')+'</button>';
       }
     }
     html+='</div>';
   });
-  if(!html)html='<p class="empty">'+(state.onlyRef||state.only24
-      ? 'مفيش أماكن بالمواصفات دي في '+esc(state.gov)+' دلوقتي. جرّب تشيل الفلتر أو تختار محافظة تانية.'
-      : 'مفيش نتايج بالفلتر ده. جرّب كلمة تانية أو امسح الفلاتر.')+'</p>';
+  const noFilters=state.service===ALL&&state.type===ALL&&state.district===ALL&&!state.onlyRef&&!state.only24&&!searching;
+  if(!html){
+    if(noFilters){
+      html='<p class="empty">مفيش نتايج بالكلمة دي. جرّب كلمة تانية.</p>';
+    }else{
+      html='<div class="empty-state"><div class="art">'+ic('filter')+'</div><b>مفيش ولا مكان بالفلاتر دي</b>'+
+        '<span>شيل فلتر واحد أو امسحهم كلهم وابدأ تاني.</span>'+
+        '<button type="button" data-clear="1">امسح الفلاتر</button></div>';
+    }
+  }
   host.innerHTML=html;
+  const clrBtn=host.querySelector('[data-clear]');
+  if(clrBtn)clrBtn.onclick=()=>document.getElementById('reset').click();
   renderSuggested();
   syncChips();
   syncToggles();
@@ -1584,7 +1602,7 @@ const AV_REFUSED_DEFAULT='مقدرناش نسجل البلاغ، جرّب تان
    النجاح 204 من غير جسم، فمفيش قراءة ولا .select().
    أي رفض (429 / PT429) معناه بلاش محاولة تانية في الصفحة دي، ومفيش أي حاجة
    بتوصل للمستخدم. ومهما حصل الدالة دي مش بترمي. */
-const BUILD_VERSION='nermeen-1c799771c5';
+const BUILD_VERSION='nermeen-7cc3e75d0f';
 let errStopped=false;
 function sendErr(kind,err){
   if(errStopped||!AVAIL_URL||!AVAIL_KEY)return;
@@ -1930,43 +1948,55 @@ function renderDetail(){
 }
 
 /* ---------- filters UI ---------- */
-function chips(label,key,options,host,iconName){
-  const box=document.createElement('div');
-  box.className='group';
+function countFor(key,value){
+  const st=Object.assign({},state); st[key]=value;
+  return PLACES.filter(p=>matchWith(p,st)).length;
+}
+const F_ALL={service:'كل الخدمات',type:'الكل',district:'كل المناطق'};
+function groupRaw(key){
+  if(key==='service')return SVC_ORDER.map(c=>({value:c,label:SVC[c].label}));
+  if(key==='type')return TYPES.map(t=>({value:t,label:t}));
+  return districtsOf(state.gov).map(d=>({value:d[0],label:d[0]}));
+}
+function fillGroup(g){
+  const strip=g.strip;
+  const keep=strip.scrollLeft;
+  const opts=[{value:ALL,label:F_ALL[g.key],count:countFor(g.key,ALL)}];
+  groupRaw(g.key).forEach(o=>{
+    const c=countFor(g.key,o.value);
+    if(c>0||state[g.key]===o.value)opts.push({value:o.value,label:o.label,count:c});
+  });
+  strip.innerHTML=opts.map(o=>{
+    const sel=state[g.key]===o.value;
+    const zero=o.count===0;
+    return '<button type="button" class="chip" data-value="'+esc(o.value)+'" data-on="'+String(sel&&o.value!==ALL)+'" data-zero="'+String(zero)+'" aria-pressed="'+String(sel)+'">'+
+      esc(o.label)+'<span class="cn">'+arNum(o.count)+'</span></button>';
+  }).join('');
+  strip.scrollLeft=keep;
+}
+const filters=document.getElementById('filters');
+const fGroups={};
+function makeGroup(key,label,iconName){
+  const box=document.createElement('div');box.className='group';
   box.innerHTML='<span>'+(iconName?ic(iconName):'')+esc(label)+'</span>';
-  const strip=document.createElement('div');
-  strip.className='strip'; strip.dataset.key=key;
-  strip.setAttribute('role','group'); strip.setAttribute('aria-label',label);
-  options.forEach(o=>{
-    const b=document.createElement('button');
-    b.type='button'; b.className='chip'; b.textContent=o.label; b.dataset.value=o.value;
-    b.setAttribute('aria-pressed', String(state[key]===o.value));
-    b.onclick=()=>{state[key]=o.value;renderSections();};
-    strip.appendChild(b);
+  const strip=document.createElement('div');strip.className='strip';strip.dataset.key=key;
+  strip.setAttribute('role','group');strip.setAttribute('aria-label',label);
+  strip.addEventListener('click',e=>{
+    const b=e.target.closest('.chip');if(!b)return;
+    state[key]=b.dataset.value;renderSections();
   });
   box.appendChild(strip);
-  host.appendChild(box);
+  return {box:box,strip:strip,key:key};
 }
+fGroups.service=makeGroup('service','الخدمة','filter');filters.appendChild(fGroups.service.box);
+fGroups.type=makeGroup('type','النوع','');filters.appendChild(fGroups.type.box);
+const distHost=document.createElement('div');distHost.className='distgroup';filters.appendChild(distHost);
+fGroups.district=makeGroup('district','المنطقة','');distHost.appendChild(fGroups.district.box);
 
 function syncChips(){
-  document.querySelectorAll('[data-key]').forEach(strip=>{
-    const key=strip.dataset.key;
-    strip.querySelectorAll('.chip').forEach(b=>{
-      b.setAttribute('aria-pressed', String(b.dataset.value===state[key]));
-      b.setAttribute('data-on', String(b.dataset.value===state[key]&&b.dataset.value!==ALL));
-    });
-  });
+  fillGroup(fGroups.service);fillGroup(fGroups.type);fillGroup(fGroups.district);
 }
 
-const filters=document.getElementById('filters');
-chips('الخدمة','service',[{value:ALL,label:'كل الخدمات'},...SVC_ORDER.map(c=>({value:c,label:SVC[c].label}))],filters,'filter');
-chips('النوع','type',[{value:ALL,label:'الكل'},...TYPES.map(t=>({value:t,label:t}))],filters);
-const distHost=document.createElement('div'); distHost.className='distgroup'; filters.appendChild(distHost);
-function rebuildDistricts(){
-  distHost.innerHTML='';
-  chips('المنطقة','district',[{value:ALL,label:'كل المناطق'},...districtsOf(state.gov).map(d=>({value:d[0],label:d[0]}))],distHost);
-}
-rebuildDistricts();
 const togglesBox=document.createElement('div');
 togglesBox.className='toggles';
 togglesBox.innerHTML=
@@ -2148,7 +2178,7 @@ strip.addEventListener('keydown',e=>{
 paintDots();
 
 function startDrill(code){
-  drill={service:code,gov:null,area:null};
+  drill={service:code,gov:null,area:null,type:ALL};
   go('gov');
   if(geoPref.status==='granted' && !geoReady()) askGeo(()=>{ if(current==='gov') renderGov(); });
 }
@@ -2261,7 +2291,9 @@ document.addEventListener('click',e=>{
   if(sh){ e.preventDefault(); e.stopPropagation(); sharePlace(sh.dataset.share); return; }
   const ac=e.target.closest('[data-area]');
   if(ac){ e.preventDefault(); e.stopPropagation();
-    state.gov=ac.dataset.agov||state.gov; state.district=ac.dataset.area; state.q=''; state.service=ALL; state.type=ALL; state.onlyRef=false; state.only24=false;
+    state.gov=ac.dataset.agov||state.gov; state.district=ac.dataset.area; state.q='';
+    state.service=(current==='areas'&&drill&&drill.service)?drill.service:ALL;
+    state.type=ALL; state.onlyRef=false; state.only24=false;
     const q=document.getElementById('q'); if(q)q.value='';
     go('places',{tab:true}); return; }
   const lr=e.target.closest('[data-liveretry]');
@@ -2331,7 +2363,7 @@ document.addEventListener('click',e=>{
     renderSections(); return;
   }
   const gov=e.target.closest('[data-gov]');
-  if(gov){ state.gov=gov.dataset.gov; state.district=ALL; rebuildDistricts(); renderSections(); return; }
+  if(gov){ state.gov=gov.dataset.gov; state.district=ALL; renderSections(); return; }
   const gotoBtn=e.target.closest('[data-goto]');
   if(gotoBtn){ go(gotoBtn.dataset.goto,{tab:true}); return; }
   const open=e.target.closest('[data-open]');
